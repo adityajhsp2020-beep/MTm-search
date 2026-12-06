@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<meta name="description" content="MTM Search — Search everything. Discover more.">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>MTM Search</title>
+<style>
+:root{--bg:#0b1220;--panel:#111c2e;--text:#f4f7fb;--muted:#a8b4c7;--line:#26364d;--accent:#65d6c5}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 8%,#1b3150,#0b1220 58%);color:var(--text);font-family:system-ui,Arial,sans-serif}
+header{height:68px;display:flex;align-items:center;justify-content:space-between;padding:0 6%;border-bottom:1px solid #ffffff12}
+.brand{font-size:22px;font-weight:850}.brand span,.logo span{color:var(--accent)}.pill{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:7px 10px;border-radius:25px}
+main{width:min(850px,92%);margin:clamp(50px,10vh,105px) auto 50px}.hero{text-align:center}.logo{font-size:clamp(48px,9vw,76px);letter-spacing:-3px;margin:0}.tag{color:var(--muted);margin:7px 0 32px}
+form{display:flex;gap:8px;background:#f8fafc;border-radius:16px;padding:8px 9px 8px 17px;box-shadow:0 15px 45px #0005}
+input{min-width:0;flex:1;border:0;outline:0;background:transparent;color:#172033;font-size:17px}
+button{cursor:pointer}.submit{border:0;background:#13263a;color:white;padding:12px 19px;border-radius:11px;font-weight:700}.submit:hover{background:#21415d}
+.tabs{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:20px 0 28px}.tab{border:1px solid var(--line);background:#111c2e;color:var(--muted);padding:9px 15px;border-radius:25px}.tab.active{color:white;border-color:var(--accent);background:#173b42}
+.status{min-height:24px;color:var(--muted);font-size:13px;text-align:center}.notice{padding:12px 14px;background:#3a2e17;border:1px solid #725b2d;border-radius:12px;color:#f6dfad;margin:16px 0;font-size:13px;line-height:1.5}
+.results{margin-top:24px}.result{padding:17px 3px;border-bottom:1px solid var(--line)}.result a{color:#9bc4ff;font-size:18px;text-decoration:none}.result a:hover{text-decoration:underline}.result p{color:#c0cada;line-height:1.55;margin:7px 0}.url{color:#86c9ad;font-size:12px;overflow-wrap:anywhere}
+.empty{text-align:center;color:var(--muted);padding:25px 10px}.footer{text-align:center;color:#8190a6;font-size:12px;padding:20px;border-top:1px solid #ffffff12}
+@media(max-width:560px){header{padding:0 4%}.pill{font-size:10px}main{margin-top:65px}form{padding-left:12px}input{font-size:15px}.submit{padding:11px 13px}.logo{letter-spacing:-2px}}
+</style>
+</head>
+<body>
+<header><div class="brand">MTM <span>SEARCH</span></div><div class="pill">Search · Discover · Explore</div></header>
+<main>
+<section class="hero">
+<h1 class="logo">MTM <span>SEARCH</span></h1>
+<p class="tag">Search Everything. Discover More.</p>
+<form id="searchForm"><input id="q" type="search" placeholder="Search websites, topics, places..." aria-label="Search" required><button class="submit">Search</button></form>
+<nav class="tabs" aria-label="Search category">
+<button class="tab active" data-type="web">🌐 Web</button><button class="tab" data-type="images">🖼️ Images</button><button class="tab" data-type="videos">▶ Videos</button><button class="tab" data-type="news">📰 News</button>
+</nav>
+</section>
+<div id="status" class="status">Choose a category and search.</div>
+<div id="notice"></div><section id="results" class="results"></section>
+</main>
+<footer>MTM Search · Independent search interface prototype</footer>
+<script>
+let type="web";
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");type=b.dataset.type;}));
+const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("searchForm").addEventListener("submit",async e=>{
+ e.preventDefault();const q=document.getElementById("q").value.trim();if(!q)return;
+ const status=document.getElementById("status"),results=document.getElementById("results"),notice=document.getElementById("notice");
+ status.textContent="Searching MTM Search…";results.innerHTML="";notice.innerHTML="";
+ try{
+  const r=await fetch(`/api/search?q=${encodeURIComponent(q)}&type=${type}`);const d=await r.json();
+  if(!r.ok)throw new Error(d.error||"Search failed");
+  if(d.limited)notice.innerHTML=`<div class="notice">${esc(d.message)}</div>`;
+  let items=[];
+  if(d.results)items=d.results;
+  else if(type==="web")items=(d.data?.web?.results||[]).map(x=>({title:x.title,description:x.description,url:x.url}));
+  else if(type==="images")items=(d.data?.results||[]).map(x=>({title:x.title,description:x.source||"",url:x.url,image:x.thumbnail?.src}));
+  else if(type==="videos")items=(d.data?.results||[]).map(x=>({title:x.title,description:x.description,url:x.url}));
+  else if(type==="news")items=(d.data?.results||[]).map(x=>({title:x.title,description:x.description,url:x.url}));
+  if(!items.length){results.innerHTML='<div class="empty">No results returned for this search. Try another phrase or enable a full Search API.</div>';}
+  else results.innerHTML=items.map(x=>`<article class="result"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title||"Open result")}</a>${x.image?`<p><img src="${esc(x.image)}" alt="" style="max-width:180px;border-radius:8px"></p>`:""}<p>${esc(x.description||"")}</p><div class="url">${esc(x.url||"")}</div></article>`).join("");
+  status.textContent=`${items.length} result(s) · ${esc(d.provider||"Search provider")}`;
+ }catch(err){status.textContent="Search could not be completed.";notice.innerHTML=`<div class="notice">${esc(err.message)}<br>Check that the MTM Search server is running.</div>`;}
+});
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
+</script>
+</body></html>
